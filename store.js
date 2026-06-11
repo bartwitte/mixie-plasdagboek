@@ -55,6 +55,21 @@ const MixieStore = (() => {
     localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries().filter((e) => e.id !== id)));
   }
 
+  /* Kalibratiepunten: metingen waarvan het échte volume bekend is (maatbeker).
+     De factor wordt gefit over alle punten (kleinste kwadraten door de
+     oorsprong) zodat elke extra maatbeker-meting de schatting verbetert. */
+  function calibrationPoints() {
+    return entries().filter((e) => e.realMl > 0 && e.integral > 0);
+  }
+
+  function fitCalibration() {
+    const pts = calibrationPoints();
+    if (!pts.length) return null;
+    let num = 0, den = 0;
+    pts.forEach((p) => { num += p.realMl * p.integral; den += p.integral ** 2; });
+    return den > 0 ? num / den : null;
+  }
+
   /* Herkalibratie: pas k aan en schaal bestaande gemeten entries mee
      (kan omdat we de ruwe integraal bewaren). */
   function recalibrate(newK) {
@@ -109,7 +124,7 @@ const MixieStore = (() => {
 
   function exportCsv() {
     const rows = [
-      ['datum', 'tijd', 'nacht', 'volume_ml', 'qmax_ml_s', 'qavg_ml_s', 'plastijd_s', 'flowtijd_s', 'onderbrekingen', 'patroon', 'urgentie', 'opmerking'],
+      ['datum', 'tijd', 'nacht', 'volume_ml', 'echt_volume_ml', 'qmax_ml_s', 'qavg_ml_s', 'plastijd_s', 'flowtijd_s', 'onderbrekingen', 'patroon', 'urgentie', 'opmerking'],
     ];
     entries().forEach((e) => {
       const d = new Date(e.timestamp);
@@ -118,6 +133,7 @@ const MixieStore = (() => {
         d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
         e.night ? 'ja' : 'nee',
         e.volumeMl ?? '',
+        e.realMl ?? '',
         e.qmax ?? '',
         e.qavg ?? '',
         e.voidingTime ?? '',
@@ -129,13 +145,29 @@ const MixieStore = (() => {
       ]);
     });
     const csv = rows.map((r) => r.join(';')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    download(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), 'mixie-plasdagboek.csv');
+  }
+
+  /* Volledige ruwe meetdata (incl. flowcurves en kalibratiepunten) — voor
+     analyse en modelfitting buiten de app. */
+  function exportJson() {
+    const data = {
+      app: 'mixie-plasdagboek',
+      exported: new Date().toISOString(),
+      settings: settings(),
+      calibrationPoints: calibrationPoints().length,
+      entries: entries(),
+    };
+    download(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), 'mixie-meetdata.json');
+  }
+
+  function download(blob, filename) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'mixie-plasdagboek.csv';
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(a.href);
   }
 
-  return { settings, saveSettings, entries, addEntry, removeEntry, recalibrate, stats, exportCsv, isNight };
+  return { settings, saveSettings, entries, addEntry, removeEntry, recalibrate, fitCalibration, calibrationPoints, stats, exportCsv, exportJson, isNight };
 })();

@@ -168,26 +168,25 @@
   $('#save-btn').addEventListener('click', () => {
     if (!pendingResult) return;
 
-    // kalibratie: is het échte volume bekend (maatbeker), dan rekenen we de
-    // kalibratiefactor uit en worden deze én alle eerdere metingen herschaald
     const calMl = parseInt($('#res-calvol').value, 10);
-    if (Number.isFinite(calMl) && calMl > 0 && pendingResult.integral > 0) {
-      const oldK = MixieStore.settings().calibrationK;
-      const newK = calMl / pendingResult.integral;
-      MixieStore.recalibrate(newK);
-      const f = newK / oldK;
-      pendingResult.volumeMl = Math.round(pendingResult.integral * newK);
-      pendingResult.qmax = Math.round(pendingResult.qmax * f * 10) / 10;
-      pendingResult.qavg = Math.round(pendingResult.qavg * f * 10) / 10;
-      pendingResult.curve = pendingResult.curve.map((p) => ({ t: p.t, q: Math.round(p.q * f * 100) / 100 }));
-    }
-
-    MixieStore.addEntry({
+    const entryData = {
       ...pendingResult,
       calibrationK: MixieStore.settings().calibrationK,
       urgency: $('#res-urgency').checked,
       note: $('#res-note').value.trim(),
-    });
+    };
+    if (Number.isFinite(calMl) && calMl > 0 && pendingResult.integral > 0) {
+      entryData.realMl = calMl; // echt volume (maatbeker) → kalibratiepunt
+    }
+    MixieStore.addEntry(entryData);
+
+    // kalibratiefactor opnieuw fitten over álle maatbeker-punten; elke extra
+    // maatbeker-meting maakt de volumeschatting dus beter
+    if (entryData.realMl) {
+      const k = MixieStore.fitCalibration();
+      if (k) MixieStore.recalibrate(k);
+    }
+
     hideResult();
     showTab('dagboek');
   });
@@ -297,7 +296,7 @@
           <div class="entry-main">
             <span class="entry-time">${e.night ? '🌙' : '☀️'} ${d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span>
             <span class="entry-vol">${e.volumeMl != null ? e.volumeMl + ' ml' : '—'}</span>
-            <span class="entry-pattern">${e.manual ? 'handmatig' : (e.pattern || '')}${e.urgency ? ' · urgentie' : ''}</span>
+            <span class="entry-pattern">${e.manual ? 'handmatig' : (e.pattern || '')}${e.urgency ? ' · urgentie' : ''}${e.realMl ? ` · 🧪 ${e.realMl} ml echt` : ''}</span>
           </div>
           ${e.note ? `<div class="entry-note">${escapeHtml(e.note)}</div>` : ''}
         `;
@@ -359,8 +358,9 @@
 
   function renderSettings() {
     const s = MixieStore.settings();
+    const n = MixieStore.calibrationPoints().length;
     $('#cal-status').textContent = s.calibrated
-      ? `Gekalibreerd (factor ${Math.round(s.calibrationK)})`
+      ? `Gekalibreerd op ${n} maatbeker-meting${n === 1 ? '' : 'en'} (factor ${Math.round(s.calibrationK)}). Meer punten = nauwkeuriger.`
       : 'Nog niet gekalibreerd — volumes zijn een grove schatting (*)';
   }
 
@@ -372,6 +372,7 @@
   });
 
   $('#export-btn').addEventListener('click', () => MixieStore.exportCsv());
+  $('#export-json-btn').addEventListener('click', () => MixieStore.exportJson());
 
   $('#wipe-btn').addEventListener('click', () => {
     if (confirm('Weet je zeker dat je ALLE registraties wilt wissen?')) {
