@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Mixie Plasdagboek</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>💧 Mixie Plasdagboek</h1>
+    <p>Akoestisch plasdagboek — meet flow &amp; volume met je microfoon</p>
+  </header>
+
+  <main>
+    <!-- ===== METING ===== -->
+    <section class="tab active" id="tab-meting">
+      <button id="record-btn">Start meting</button>
+      <p id="record-status">Leg je telefoon in de buurt van het toilet en start de meting vóór je begint. Laat het scherm aan.</p>
+      <p id="live-stats"></p>
+      <canvas id="live-canvas" width="520" height="130"></canvas>
+
+      <div class="card" id="result-card" hidden>
+        <h2>Resultaat</h2>
+        <canvas id="result-canvas" width="520" height="170"></canvas>
+        <div class="metrics">
+          <div class="metric"><div class="value" id="res-volume">—</div><div class="label">Volume</div></div>
+          <div class="metric"><div class="value" id="res-qmax">—</div><div class="label">Q-max</div></div>
+          <div class="metric"><div class="value" id="res-qavg">—</div><div class="label">Q-gem</div></div>
+          <div class="metric"><div class="value" id="res-tijd">—</div><div class="label">Plastijd</div></div>
+          <div class="metric"><div class="value" id="res-onderbrekingen">—</div><div class="label">Onderbrekingen</div></div>
+          <div class="metric"><div class="value" id="res-patroon" style="font-size:.85rem">—</div><div class="label">Flowpatroon</div></div>
+        </div>
+        <p class="muted" id="res-kalibratie-hint">* Nog niet gekalibreerd: volume is een grove schatting. Plaste je in een maatbeker? Vul hieronder de ml in, dan kalibreert de app zichzelf.</p>
+        <label class="check"><input type="checkbox" id="res-urgency" /> Sterke aandrang (urgentie)</label>
+        <div class="calvol-row">
+          <label for="res-calvol">🧪 Echt volume bekend (maatbeker)?</label>
+          <input type="number" id="res-calvol" min="10" max="1500" placeholder="ml" />
+        </div>
+        <input type="text" id="res-note" placeholder="Opmerking (optioneel)" />
+        <div class="result-actions">
+          <button class="secondary" id="discard-btn">Verwijderen</button>
+          <button class="primary" id="save-btn">Opslaan in dagboek</button>
+        </div>
+      </div>
+
+      <button class="ghost" id="manual-btn" style="width:100%">+ Handmatig toevoegen (zonder geluid)</button>
+
+      <p class="disclaimer">⚠️ Prototype voor onderzoek/zelfinzicht. Dit is geen gevalideerd medisch hulpmiddel en geen vervanging van uroflowmetrie of medisch advies. Geluid wordt alleen live geanalyseerd en nooit opgeslagen of verstuurd; alle gegevens blijven op dit toestel.</p>
+    </section>
+
+    <!-- ===== DAGBOEK ===== -->
+    <section class="tab" id="tab-dagboek">
+      <h2>Dagboek</h2>
+      <div id="diary-list"></div>
+    </section>
+
+    <!-- ===== OVERZICHT ===== -->
+    <section class="tab" id="tab-overzicht">
+      <h2>Afgelopen 7 dagen</h2>
+      <div class="stats-grid">
+        <div class="metric"><div class="value" id="stat-perday">—</div><div class="label">Plassen / dag</div></div>
+        <div class="metric"><div class="value" id="stat-night">—</div><div class="label">Nachtplassen / nacht</div></div>
+        <div class="metric"><div class="value" id="stat-avgvol">—</div><div class="label">Gem. volume</div></div>
+        <div class="metric"><div class="value" id="stat-total">—</div><div class="label">Totaal registraties</div></div>
+      </div>
+      <div class="card">
+        <h2>Frequentie per dag</h2>
+        <canvas id="stats-canvas" width="520" height="160"></canvas>
+        <div class="legend">
+          <span><i style="background:#3b82f6"></i>totaal</span>
+          <span><i style="background:#7c3aed"></i>'s nachts (22:00–08:00)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== INSTELLINGEN ===== -->
+    <section class="tab" id="tab-instellingen">
+      <div class="card">
+        <h2>Kalibratie</h2>
+        <p class="muted">Zonder kalibratie zijn de volumes een grove schatting. Zo kalibreer je in één keer:</p>
+        <ol class="muted cal-steps">
+          <li>Pak een <strong>maatbeker</strong> (of urinaal met maatverdeling).</li>
+          <li>Tik op de knop hieronder — de meting start direct.</li>
+          <li><strong>Plas in de maatbeker</strong>, vlak boven het toilet, telefoon ernaast.</li>
+          <li>Vul op het resultaatscherm bij 🧪 het <strong>afgelezen aantal ml</strong> in en sla op.</li>
+        </ol>
+        <p class="muted">De app rekent dan alle metingen (ook eerdere) om naar echte milliliters.</p>
+        <p id="cal-status" class="muted"></p>
+        <button class="primary" id="cal-btn" style="width:100%">Start kalibratiemeting</button>
+      </div>
+      <div class="card">
+        <h2>Gegevens</h2>
+        <button class="secondary" id="export-btn" style="width:100%;margin-bottom:8px">Exporteer dagboek (CSV)</button>
+        <button class="secondary" id="wipe-btn" style="width:100%;color:var(--danger)">Wis alle registraties</button>
+      </div>
+      <div class="card">
+        <h2>Demo (zonder microfoon)</h2>
+        <p class="muted">Genereer een voorbeeldmeting om de app te proberen:</p>
+        <div class="result-actions">
+          <button class="secondary demo-btn" data-kind="normaal">Normaal</button>
+          <button class="secondary demo-btn" data-kind="intermitterend">Intermitterend</button>
+          <button class="secondary demo-btn" data-kind="plateau">Plateau</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-tab="meting" class="active"><span class="ico">🎙️</span>Meting</button>
+    <button data-tab="dagboek"><span class="ico">📔</span>Dagboek</button>
+    <button data-tab="overzicht"><span class="ico">📊</span>Overzicht</button>
+    <button data-tab="instellingen"><span class="ico">⚙️</span>Instellingen</button>
+  </nav>
+
+  <!-- handmatige invoer -->
+  <dialog id="manual-dialog">
+    <h2>Handmatig toevoegen</h2>
+    <form method="dialog">
+      <div class="field"><label>Tijdstip</label><input type="time" id="manual-time" /></div>
+      <div class="field"><label>Volume (ml, optioneel)</label><input type="number" id="manual-volume" min="0" max="1500" placeholder="bv. 250" /></div>
+      <label class="check"><input type="checkbox" id="manual-urgency" /> Sterke aandrang (urgentie)</label>
+      <div class="field"><label>Opmerking</label><input type="text" id="manual-note" /></div>
+      <div class="result-actions">
+        <button class="secondary" value="cancel">Annuleren</button>
+        <button class="primary" id="manual-save">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="analyzer.js"></script>
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

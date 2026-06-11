@@ -1,0 +1,13 @@
+{
+  "name": "Mixie Plasdagboek",
+  "short_name": "Mixie",
+  "description": "Akoestisch plasdagboek: meet tijdstip, volume en flowpatroon via de microfoon van je telefoon.",
+  "lang": "nl",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
